@@ -251,6 +251,17 @@ object frmGitUIMapMain: TfrmGitUIMapMain
     TabOrder = 11
     OnClick = btnSaveProjectClick
   end
+  object btnStop: TButton
+    Left = 888
+    Height = 25
+    Top = 40
+    Width = 59
+    Anchors = [akTop, akRight]
+    Caption = 'Stop'
+    TabOrder = 12
+    Visible = False
+    OnClick = btnStopClick
+  end
   object SelectDirectoryDialog1: TSelectDirectoryDialog
     Left = 494
     Top = 48

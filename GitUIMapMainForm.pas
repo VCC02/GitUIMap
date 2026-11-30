@@ -62,6 +62,7 @@ type
     btnBatchRun: TButton;
     btnLoadProject: TButton;
     btnSaveProject: TButton;
+    btnStop: TButton;
     grpBatchExecution: TGroupBox;
     lblCommands: TLabel;
     lblCommits: TLabel;
@@ -80,6 +81,7 @@ type
     procedure btnLoadProjectClick(Sender: TObject);
     procedure btnPluginsClick(Sender: TObject);
     procedure btnSaveProjectClick(Sender: TObject);
+    procedure btnStopClick(Sender: TObject);
     procedure FormClose(Sender: TObject; var CloseAction: TCloseAction);
     procedure FormCreate(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
@@ -94,6 +96,7 @@ type
     FCommits: TCommitArr;
     FFilesPerCommit: TStringArray;
     FListOfPlugins: TStringList;
+    FBatchRunning: Boolean;
 
     procedure AddToLog(AMsg: string);
     procedure LoadSettingsFromIni;
@@ -112,10 +115,6 @@ type
 var
   frmGitUIMapMain: TfrmGitUIMapMain;
 
-{ToDo:
-  - be able to check out a specific commit: "git switch --detach <commit-hash>" or "git checkout <commit-hash>"
-  - Stop batch button
-}
 
 implementation
 
@@ -257,6 +256,7 @@ end;
 procedure TfrmGitUIMapMain.GetFilesPerCommit(ACommitShortHash: string; AListOfFiles: TStringList);
 var
   GitParams, GitOutput: TStringList;
+  i: Integer;
 begin
   GitOutput := TStringList.Create;
   GitParams := TStringList.Create;
@@ -277,7 +277,9 @@ begin
     //AddToLog('Git output:');
     //AddToLog(#13#10 + GitOutput.Text);
 
-    AListOfFiles.Assign(GitOutput);
+    //AListOfFiles.Assign(GitOutput);  //this does not do #10 to #13#10 conversion, so iterate:
+    for i := 0 to GitOutput.Count - 1 do
+      AListOfFiles.Add(GitOutput.Strings[i]);
   finally
     GitOutput.Free;
     GitParams.Free;
@@ -298,8 +300,8 @@ begin
     GetFilesPerCommit(ACommitShortHash, ListOfFiles);
 
     SetLength(FFilesPerCommit, ListOfFiles.Count);
-      for i := 0 to Length(FFilesPerCommit) - 1 do
-        FFilesPerCommit[i] := ListOfFiles.Strings[i];
+    for i := 0 to Length(FFilesPerCommit) - 1 do
+      FFilesPerCommit[i] := ListOfFiles.Strings[i];
   finally
     ListOfFiles.Free;
   end;
@@ -470,6 +472,10 @@ var
   end;
 begin
   btnBatchRun.Enabled := False;
+  btnStop.Visible := True;
+  FBatchRunning := True;
+  Application.ProcessMessages;
+
   try
     SetLength(AllPlugins, FListOfPlugins.Count);
     for i := 0 to Length(AllPlugins) - 1 do
@@ -564,6 +570,10 @@ begin
           begin
             ExecuteAllCommands(AllPlugins, i);
             prbBatchRun.Position := i;
+            Application.ProcessMessages;
+
+            if not FBatchRunning then
+              Break;
           end;
         end
         else                                     //first commit to last
@@ -572,6 +582,10 @@ begin
           begin
             ExecuteAllCommands(AllPlugins, i);
             prbBatchRun.Position := prbBatchRun.Max - i + 1;
+            Application.ProcessMessages;
+
+            if not FBatchRunning then
+              Break;
           end;
         end;
       finally
@@ -593,6 +607,8 @@ begin
     end;
   finally
     btnBatchRun.Enabled := True;
+    btnStop.Visible := False;
+    FBatchRunning := False;
   end;
 end;
 
@@ -689,6 +705,12 @@ begin
 end;
 
 
+procedure TfrmGitUIMapMain.btnStopClick(Sender: TObject);
+begin
+  FBatchRunning := False;
+end;
+
+
 procedure TfrmGitUIMapMain.btnPluginsClick(Sender: TObject);
 begin
   if not EditPlugins(FListOfPlugins) then
@@ -703,6 +725,7 @@ begin
   SetLength(FCommits, 0);
   SetLength(FFilesPerCommit, 0);
   FListOfPlugins := TStringList.Create;
+  FBatchRunning := False;
 
   LoadSettingsFromIni;
 end;

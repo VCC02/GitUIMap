@@ -34,7 +34,7 @@ uses
   athreads,
   {$ENDIF}
   Interfaces, // this includes the CT adLCL widgetset
-  Forms, ProcessCommitServerMainForm
+  Forms, ProcessCommitServerMainForm, GitUIMapUtils
   { you can add units after this };
 
 {$R *.res}

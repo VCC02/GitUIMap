@@ -30,7 +30,7 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, IdHTTPServer, IdCustomHTTPServer, IdContext,
-  IdSync;
+  IdSync, GitUIMapUtils;
 
 type
 
@@ -93,11 +93,47 @@ begin
 end;
 
 
+procedure LocalAddToLog(AMsg: string);
+begin
+  frmProcessCommitServer.AddToLogFromThread(AMsg);
+end;
+
+
+procedure AppProcMsg;
+begin
+  //Application.ProcessMessages;  //do not call from thread
+end;
+
+
+//check out a specific commit: "git switch --detach <commit-hash>" or "git checkout <commit-hash>"
+procedure CheckOutSpecificCommit(ARepoPath, ACommitID: string);
+var
+  GitParams, GitOutput: TStringList;
+begin
+  GitParams := TStringList.Create;
+  GitOutput := TStringList.Create;
+  try
+    GitParams.Add('switch');     //checkout
+    GitParams.Add('--detach');
+    GitParams.Add(ACommitID);
+
+    LocalAddToLog('Running git switch --detach ' + ACommitID);
+    ExecGit(ARepoPath, GitParams, GitOutput, @LocalAddToLog, @AppProcMsg);
+
+    LocalAddToLog('Checking out comimit ' + ACommitID + ':' + {$IFDEF Windows} #13#10 {$ELSE} #10 {$ENDIF} + GitOutput.Text);
+  finally
+    GitParams.Free;
+    GitOutput.Free;
+  end;
+end;
+
+
 procedure TfrmProcessCommitServer.ExecFromPlugin(AParams: TStrings);
 var
   RepoPath, CommitID, Timestamp, Author, EMail, CommitMessage, ListOfFiles: string;
   CommitTimestamp: TDateTime;
   TimestampOffset: string;
+  MyFormatettings: TFormatSettings;
 begin
   RepoPath := AParams.Values['RepoPath'];
   CommitID := AParams.Values['CommitID'];
@@ -116,14 +152,38 @@ begin
                          '  ListOfFiles=' + ListOfFiles);
 
   //Attempt to interpret the timestamp into a readable format:
-  TimestampOffset := Copy(Timestamp, Pos('+', Timestamp) + 1, MaxInt);
-  Timestamp := Trim(Copy(Timestamp, 1, Pos(' +', Timestamp) - 1));
-  //ToDo: look also for '-', not only '+', and maybe other fine grained offsets.
+  if (Pos('+', Timestamp) = 0) and (Pos('-', Timestamp) = 0) then
+  begin
+    TimestampOffset := '';
+    Timestamp := Trim(Timestamp);
+  end
+  else
+  begin
+    if Pos('+', Timestamp) >= 0 then
+    begin
+      TimestampOffset := Copy(Timestamp, Pos('+', Timestamp) + 1, MaxInt);
+      Timestamp := Trim(Copy(Timestamp, 1, Pos(' +', Timestamp) - 1));
+    end
+    else
+      if Pos('-', Timestamp) >= 0 then
+      begin
+        TimestampOffset := Copy(Timestamp, Pos('-', Timestamp) + 1, MaxInt);
+        Timestamp := Trim(Copy(Timestamp, 1, Pos(' -', Timestamp) - 1));
+      end;
+  end;
 
-  if not TryStrToDateTime(Timestamp, CommitTimestamp) then
+  MyFormatettings := DefaultFormatSettings;
+  MyFormatettings.DateSeparator := '-';
+  MyFormatettings.ShortDateFormat := 'yyyy-mm-dd';
+  MyFormatettings.TimeSeparator := ':';
+  MyFormatettings.ShortTimeFormat := 'hh:nn:ss';
+
+  if not TryStrToDateTime(Timestamp, CommitTimestamp, MyFormatettings) then
     AddToLogFromThread('Bad timestamp: ' + Timestamp)
   else
     AddToLogFromThread('Converted timestamp: ' + DateTimeToStr(CommitTimestamp) + '  Offset=' + TimestampOffset);
+
+  CheckOutSpecificCommit(RepoPath, CommitID);
 end;
 
 
@@ -136,7 +196,7 @@ begin
   ARequestInfo.Params.LineBreak := #13#10;
   AResponseInfo.ContentType := 'text/plain';
 
-  AddToLogFromThread('Command: ' + Cmd);
+  AddToLogFromThread('Command: "' + Cmd + '"');
 
   if Cmd = '/' + 'InitPlugin' then
   begin

@@ -31,9 +31,9 @@ uses
   {$IFDEF UNIX}
   cthreads,
   {$ENDIF}
-  SysUtils, Classes,
+  SysUtils, Classes, IdURI,
   GitUIMapPlugins,
-  IdHTTP;
+  IdHTTP, Forms{, Interfaces};
 
 threadvar
   GIdHTTP: TIdHTTP;
@@ -53,6 +53,7 @@ begin
     GIdHTTP.UseNagle := False;
 
     GIdHTTP.Get('http://' + CAddress + ':' + CPort + '/InitPlugin');
+    Application.Initialize;
   except
     on E: Exception do
       ErrOutput := E.Message;
@@ -134,13 +135,13 @@ begin
     ListOfFiles := FastReplace_ReturnTo45(ListOfFiles);
 
     Request := 'http://' + CAddress + ':' + CPort + '/ExecPlugin' + '?' +
-               'RepoPath=' + RepoPath + '&' +
+               'RepoPath=' + TIdURI.ParamsEncode(RepoPath) + '&' +
                'CommitID=' + CommitID + '&' +
-               'Timestamp=' + Timestamp + '&' +
-               'Author=' + Author + '&' +
-               'EMail=' + EMail + '&' +
-               'CommitMessage=' + CommitMessage + '&' +
-               'ListOfFiles=' + ListOfFiles;
+               'Timestamp=' + TIdURI.ParamsEncode(Timestamp) + '&' +
+               'Author=' + TIdURI.ParamsEncode(Author) + '&' +
+               'EMail=' + TIdURI.ParamsEncode(EMail) + '&' +
+               'CommitMessage=' + TIdURI.ParamsEncode(CommitMessage) + '&' +
+               'ListOfFiles=' + TIdURI.ParamsEncode(ListOfFiles);
 
     Request := StringReplace(Request, ' ', '%20', [rfReplaceAll]);
     Request := StringReplace(Request, '+', '%' + IntToHex(Ord('+')), [rfReplaceAll]);
