@@ -262,8 +262,28 @@ object frmGitUIMapMain: TfrmGitUIMapMain
     Visible = False
     OnClick = btnStopClick
   end
+  object btnCopyTable: TButton
+    Left = 464
+    Height = 25
+    Top = 40
+    Width = 75
+    Caption = 'Copy table'
+    TabOrder = 13
+    OnClick = btnCopyTableClick
+  end
+  object lblGeneratingTable: TLabel
+    Left = 464
+    Height = 15
+    Hint = 'Please wait...'
+    Top = 66
+    Width = 96
+    Caption = 'Generating table...'
+    ParentShowHint = False
+    ShowHint = True
+    Visible = False
+  end
   object SelectDirectoryDialog1: TSelectDirectoryDialog
-    Left = 494
-    Top = 48
+    Left = 368
+    Top = 16
   end
 end

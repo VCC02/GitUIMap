@@ -63,7 +63,9 @@ type
     btnLoadProject: TButton;
     btnSaveProject: TButton;
     btnStop: TButton;
+    btnCopyTable: TButton;
     grpBatchExecution: TGroupBox;
+    lblGeneratingTable: TLabel;
     lblCommands: TLabel;
     lblCommits: TLabel;
     lbeRepoPath: TLabeledEdit;
@@ -77,6 +79,7 @@ type
     vstMap: TVirtualStringTree;
     procedure btnBatchRunClick(Sender: TObject);
     procedure btnBrowseRepoClick(Sender: TObject);
+    procedure btnCopyTableClick(Sender: TObject);
     procedure btnGetMapClick(Sender: TObject);
     procedure btnLoadProjectClick(Sender: TObject);
     procedure btnPluginsClick(Sender: TObject);
@@ -121,7 +124,7 @@ implementation
 {$R *.frm}
 
 uses
-  GitUIMapPluginsForm, GitUIMapUtils, IniFiles;
+  GitUIMapPluginsForm, GitUIMapUtils, IniFiles, Clipbrd;
 
 const
   CParamDelim = '||||';
@@ -323,6 +326,47 @@ begin
     lbeRepoPath.Text := SelDir.FileName;
   finally
     SelDir.Free;
+  end;
+end;
+
+
+procedure TfrmGitUIMapMain.btnCopyTableClick(Sender: TObject);
+var
+  Content, ListOfFiles: TStringList;
+  i: Integer;
+  s: string;
+begin
+  btnCopyTable.Enabled := False;
+  lblGeneratingTable.Show;
+  try
+    Content := TStringList.Create;
+    ListOfFiles := TStringList.Create;
+    try
+      ListOfFiles.LineBreak := #4#5;
+
+      for i := 0 to Length(FCommits) - 1 do
+      begin
+        s := IntToStr(Length(FCommits) - i - 1) + #9 +
+             FCommits[i].ID + #9 +
+             FCommits[i].Timestamp + #9 +
+             FCommits[i].Author + #9 +
+             FCommits[i].EMail + #9 +
+             FCommits[i].Message;
+
+        ListOfFiles.Clear;
+        GetFilesPerCommit(FCommits[i].ID, ListOfFiles);
+        s := s + #9 + ListOfFiles.Text;
+        Content.Add(s);
+      end;
+
+      Clipboard.AsText := IntToStr(Length(FCommits)) + ' commit(s): ' + #13#10 + Content.Text;
+    finally
+      Content.Free;
+      ListOfFiles.Free;
+    end;
+  finally
+    btnCopyTable.Enabled := True;
+    lblGeneratingTable.Hide;
   end;
 end;
 
